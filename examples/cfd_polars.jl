@@ -101,7 +101,7 @@ function compute_polar(name)
         push!(rows, row)
         write_polar(prefix * ".csv", rows)
         write_log(prefix * "_log.csv", rows)
-        @info "$name α = $alpha°: Cl = $(round(row.cl, digits = 4)), Cd = $(round(row.cd, digits = 4)), " *
+        @info "$name α = $(alpha)°: Cl = $(round(row.cl, digits = 4)), Cd = $(round(row.cd, digits = 4)), " *
               "Cm = $(round(row.cm, digits = 4)), residual p = $(round(resid, sigdigits = 2)) after $iters iterations, " *
               "$(round(t / 60, digits = 1)) min" * (row.converged ? "" : "  NOT CONVERGED")
         return res.model
