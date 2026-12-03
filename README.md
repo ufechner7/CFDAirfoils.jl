@@ -1,0 +1,104 @@
+# CFDAirfoils
+
+Aerodynamic polars of airfoils from 2D RANS CFD with
+[XCALibre.jl](https://github.com/mberto79/XCALibre.jl), meshed with
+[Gmsh](https://gmsh.info), and their validation against wind-tunnel data.
+
+Validation cases:
+
+- **NACA0012** against the measurements of Ladson (NASA TM-4074): done, see
+  [docs/validation.md](docs/validation.md).
+- **LEI kite profile** (leading-edge-inflatable kite, TU Delft): planned, see
+  [Plan.md](Plan.md).
+
+## Installation
+
+You need a `bash` terminal and [juliaup](https://github.com/JuliaLang/juliaup). Julia 1.13
+is supported. The software was developed and tested on Linux.
+
+Check out from git:
+
+```bash
+cd repos # any folder of your choice, without spaces in the folder name
+git clone https://github.com/ufechner7/CFDAirfoils.jl
+cd CFDAirfoils.jl
+```
+
+Install the tested package versions:
+
+```bash
+bin/install -i
+```
+
+`bin/install -i` is the interactive installation. It installs or selects Julia 1.13 with
+juliaup, offers to add the alias `jl` for `bin/run_julia` to your `.bashrc`, and offers to
+install Revise and to run the tests. Developers who only need a consistent state after a
+checkout or a branch switch run `bin/install` without options, which never asks.
+
+The installation precompiles three environments, which takes a few minutes the first time:
+
+| Environment | Folder | Used for |
+| --- | --- | --- |
+| main | `.` | the package: NACA profiles, `.dat` and `.svg` files |
+| examples | `examples/` | plotting with GLMakie |
+| cfd | `cfd/` | the CFD simulations with XCALibre and Gmsh |
+
+All environments share one manifest per Julia version (a Julia workspace).
+`Manifest-v1.13.toml.default` holds the tested package versions. Maintainers update it with
+`bin/update_default_manifests`, which only commits a new default if the tests pass.
+
+## Running the examples
+
+Start Julia with the provided script (or with the alias `jl`):
+
+```bash
+bin/run_julia
+```
+
+It loads Revise (if installed) and CFDAirfoils, and uses all CPU threads (`-t auto`). At
+the Julia prompt, open the menu with the examples:
+
+```julia
+menu()
+```
+
+Each example can also be run directly from the terminal:
+
+| Example | Command | Duration |
+| --- | --- | --- |
+| Show the NACA0012 profile with GLMakie | `bin/run_julia examples/plot_profiles.jl` | seconds |
+| Flow around the NACA0012 (velocity, streamlines, Cp) from the CFD validation | `bin/run_julia examples/plot_flow.jl 20` | seconds |
+| Cl, Cd and Cm of the NACA0012: CFD validation vs. experiment (Ladson) | `bin/run_julia examples/plot_validation.jl` | seconds |
+| Create `data/NACA0012.{dat,svg}` | `bin/run_julia examples/export_profiles.jl` | seconds |
+| CFD polar of the NACA0012 | `bin/run_julia --project=cfd examples/cfd_polars.jl` | about 2 h |
+
+`plot_profiles.jl` and `cfd_polars.jl` also accept the name of any profile in `data/`
+(e.g. `NACA0012` for `data/NACA0012.dat`); `plot_profiles.jl` also accepts the path of
+any Selig `.dat` file. `plot_flow.jl` shows a converged CFD solution of the NACA0012
+validation at α = 10, 12.5, 15 (default), 17.5 or 20°. It reads the VTK files in
+`output/naca0012_chain/`, which exist only on the machine that ran the validation.
+
+The CFD polar takes about 10 minutes per angle of attack with 16 threads; each profile is
+computed from α = −5° to 20° in steps of 2.5°. The results are written to `output/`, which
+git ignores: `<name>_polar.csv` with the columns `alpha,cl,cd,cm` (the format that
+[VortexStepMethod.jl](https://github.com/OpenSourceAWE/VortexStepMethod.jl) reads) and a
+log with the residuals and run times. The CSV files are rewritten after every angle, so
+partial results can be inspected while the chain is running. On a laptop, disable
+automatic suspend during long runs.
+
+## Tests
+
+Start Julia with `bin/run_julia`, then run at the Julia prompt:
+
+```julia
+using Pkg; Pkg.test()
+```
+
+The tests cover the profile generation and the file formats; they do not run the CFD
+code.
+
+## Documentation
+
+- [docs/meshing.md](docs/meshing.md): how the CFD meshes are made with Gmsh
+- [docs/validation.md](docs/validation.md): validation of the CFD setup on the NACA0012
+- [Plan.md](Plan.md): the work plan and the status of each step

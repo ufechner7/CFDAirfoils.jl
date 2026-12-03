@@ -1,0 +1,7 @@
+[deps]
+Gmsh = "705231aa-382f-11e9-3f0c-b7cb4346fdeb"
+CFDAirfoils = "9cd69b2a-4ca3-4717-9bad-8c043a9c66b9"
+XCALibre = "cf91e36b-bd94-493a-8848-32508a10963c"
+
+[sources]
+CFDAirfoils = {path = ".."}

@@ -1,0 +1,4 @@
+Manifest.toml
+Manifest-v*.toml
+/output/
+/docs/*.pdf

@@ -1,0 +1,14 @@
+name = "CFDAirfoils"
+uuid = "9cd69b2a-4ca3-4717-9bad-8c043a9c66b9"
+version = "0.1.0"
+authors = ["Uwe Fechner <u.fechner-1@tudelft.nl>"]
+
+[workspace]
+projects = ["test", "cfd", "examples"]
+
+[deps]
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+
+[compat]
+Printf = "1"
+julia = "1.10"

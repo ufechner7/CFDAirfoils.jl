@@ -1,0 +1,78 @@
+#!/bin/bash -eu
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+print_usage() {
+    cat <<'HELP'
+Usage: bin/run_julia [-h|--help] [julia options] [script.jl [script args...]]
+
+Start an interactive Julia REPL for CFDAirfoils, usually via the alias `jl`.
+
+The script
+  - sets JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+  - starts Julia with --project, using the project in the repository root
+  - uses the system image bin/kps-image-<julia version>.so if it exists
+    (CFDAirfoils has no script to create one; it is only used if you provide it)
+  - loads Revise, if it is available (e.g. in the global environment), and then CFDAirfoils
+  - defines the function menu(), which shows a menu with the examples (examples/menu.jl)
+
+Julia is started with -t auto (one thread per logical CPU core), because the CFD
+solver in cfd/ runs multithreaded. Pass -t N or --threads=N to use another number
+of threads.
+
+All arguments are passed to Julia. If the first argument that is not an option ends
+with .jl, that file is included after CFDAirfoils is loaded, the remaining arguments
+are available in ARGS, and the REPL stays open afterwards.
+
+Examples:
+  bin/run_julia
+  bin/run_julia -t 4
+  bin/run_julia my_script.jl arg1 arg2
+  bin/run_julia -e 'println("ok")'
+HELP
+}
+
+case "${1:-}" in
+    -h|--help)
+        print_usage
+        exit 0
+        ;;
+esac
+
+if [[ $(basename "$(pwd)") == "bin" ]]; then
+    cd ..
+fi
+
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+
+julia_major=$(julia --version | sed -E 's/^julia version ([0-9]+\.[0-9]+).*/\1/')
+SOFILE="bin/kps-image-${julia_major}.so"
+
+julia_init='if Base.find_package("Revise") !== nothing
+    using Revise
+end
+using CFDAirfoils
+if isfile(joinpath(pkgdir(CFDAirfoils), "examples", "menu.jl"))
+    menu() = include(joinpath(pkgdir(CFDAirfoils), "examples", "menu.jl"))
+end
+if !isempty(ARGS) && endswith(ARGS[1], ".jl")
+    include(popfirst!(ARGS))
+end'
+
+JULIA_ARGS=(--project)
+threads_given=false
+for arg in "$@"; do
+    case "$arg" in
+        -t|-t*|--threads|--threads=*) threads_given=true ;;
+    esac
+done
+if ! $threads_given; then
+    JULIA_ARGS+=(-t auto)
+fi
+if [[ -f "$SOFILE" ]]; then
+    echo "Found system image $SOFILE"
+    JULIA_ARGS+=(-J "$SOFILE")
+fi
+JULIA_ARGS+=(-i -e "$julia_init")
+
+julia "${JULIA_ARGS[@]}" "$@"

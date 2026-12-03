@@ -1,0 +1,60 @@
+#!/bin/bash -eu
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+print_usage() {
+    cat <<'USAGE'
+Usage: bin/make_pdf [-h|--help] [file.md ...]
+
+Convert Markdown pages to PDF with pandoc and XeLaTeX (A4, DejaVu fonts). Each PDF is
+written next to its Markdown file, e.g. docs/validation.md -> docs/validation.pdf.
+Without arguments, docs/validation.md is converted.
+
+pandoc runs in the folder of the Markdown file, so that relative image paths such as
+images/naca0012_flow_a10.png are found. Links to other files of the repository stay
+relative paths and do not work in the PDF on its own.
+
+Needs pandoc, xelatex (e.g. from TeX Live) and the DejaVu fonts. On Ubuntu:
+  sudo apt install pandoc texlive-xetex fonts-dejavu
+
+Examples:
+  bin/make_pdf
+  bin/make_pdf docs/meshing.md docs/validation.md
+
+  -h, --help  show this message
+USAGE
+}
+
+files=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) print_usage; exit 0 ;;
+        -*) echo "make_pdf: unknown option $1" >&2; print_usage >&2; exit 1 ;;
+        *) files+=("$(readlink -f "$1")") ;;
+    esac
+    shift
+done
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+[ ${#files[@]} -gt 0 ] || files=("$PWD/docs/validation.md")
+
+for tool in pandoc xelatex; do
+    if ! command -v "$tool" &> /dev/null; then
+        echo "make_pdf: $tool is not installed; see bin/make_pdf --help." >&2
+        exit 1
+    fi
+done
+
+for md in "${files[@]}"; do
+    if [ ! -f "$md" ]; then
+        echo "make_pdf: $md not found." >&2
+        exit 1
+    fi
+    pdf="${md%.md}.pdf"
+    (cd "$(dirname "$md")" &&
+        pandoc "$(basename "$md")" -o "$pdf" --pdf-engine=xelatex \
+            -V geometry:margin=2.2cm -V papersize=a4 -V fontsize=10pt \
+            -V mainfont="DejaVu Serif" -V monofont="DejaVu Sans Mono" \
+            -V colorlinks=true)
+    echo "Written: ${pdf#"$PWD"/}"
+done

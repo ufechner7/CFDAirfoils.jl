@@ -1,0 +1,107 @@
+#!/bin/bash -eu
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+# Julia versions for which default manifests are created if the repository has none yet;
+# CFDAirfoils supports only Julia 1.13 for now, not the two latest versions
+DEFAULT_VERSIONS=(1.13)
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+print_usage() {
+    cat <<USAGE
+Usage: bin/update_default_manifests [-y] [-h|--help]
+
+For developers, before a release. Update every package to its latest version,
+separately for each supported Julia version, and run the tests under each of them.
+Only if all tests pass are the updated manifests copied to the default manifests
+Manifest-v<version>.toml.default and committed; if any test fails, the script
+terminates and leaves the defaults alone.
+
+The supported Julia versions are those with a tracked Manifest-v<version>.toml.default;
+if there is none yet, the defaults are created for ${DEFAULT_VERSIONS[*]}. Unlike most
+OpenSourceAWE packages, CFDAirfoils supports only one Julia version (1.13) for now,
+so there is a single default manifest. Every one of these Julia versions has to be
+installed with juliaup.
+
+CFDAirfoils is a Julia workspace (sub-projects test, examples and cfd), so there is one
+manifest per Julia version for the package and all sub-projects, and updating it also
+updates GLMakie and the CFD dependencies (XCALibre, Gmsh). The tests do not run the
+examples or the CFD code.
+
+  -y          do not ask before updating, testing and committing
+  -h, --help  show this message
+USAGE
+}
+
+assume_yes=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -y) assume_yes=true ;;
+        -h|--help) print_usage; exit 0 ;;
+        *) echo "update_default_manifests: unknown option $1" >&2; print_usage >&2; exit 1 ;;
+    esac
+    shift
+done
+
+versions=()
+for default in Manifest-v*.toml.default; do
+    [ -f "$default" ] || continue
+    version=${default#Manifest-v}
+    versions+=("${version%.toml.default}")
+done
+if [ ${#versions[@]} -eq 0 ]; then
+    versions=("${DEFAULT_VERSIONS[@]}")
+    echo "update_default_manifests: no default manifests yet; creating them for ${versions[*]}"
+fi
+
+missing=()
+for version in "${versions[@]}"; do
+    on_machine=$(julia "+$version" --startup-file=no \
+        -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) || on_machine=""
+    [ "$on_machine" = "$version" ] || missing+=("$version")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "update_default_manifests: no Julia ${missing[*]} on this machine;" \
+         "juliaup add what is missing." >&2
+    exit 1
+fi
+
+if ! $assume_yes; then
+    read -r -p "Update every package, test and commit the defaults of ${versions[*]}? [y/N] " \
+        reply
+    case "$reply" in
+        [yY]*) ;;
+        *) echo "update_default_manifests: nothing updated."; exit 1 ;;
+    esac
+fi
+
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+
+for version in "${versions[@]}"; do
+    manifest="Manifest-v$version.toml"
+    # Pkg resolves into Manifest.toml unless the versioned name is already a file
+    : > "$manifest"
+    echo "update_default_manifests: updating and testing under Julia $version"
+    # load Pkg before activating the project: with the empty manifest, Julia 1.12 fails
+    # with a KeyError in the precompilation if Pkg is loaded via the project
+    julia "+$version" --startup-file=no -e 'using Pkg; Pkg.activate("."); Pkg.update()'
+    if ! julia "+$version" --startup-file=no --project -e 'using Pkg; Pkg.test()'; then
+        echo "update_default_manifests: tests failed under Julia $version;" \
+             "the defaults are unchanged." >&2
+        exit 1
+    fi
+done
+
+defaults=()
+for version in "${versions[@]}"; do
+    cp "Manifest-v$version.toml" "Manifest-v$version.toml.default"
+    defaults+=("Manifest-v$version.toml.default")
+done
+
+git add -- "${defaults[@]}"
+if git diff --cached --quiet -- "${defaults[@]}"; then
+    echo "update_default_manifests: the defaults are already up to date."
+    exit 0
+fi
+git commit -m "update the default manifests" -- "${defaults[@]}"

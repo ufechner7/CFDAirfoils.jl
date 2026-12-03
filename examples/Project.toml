@@ -1,0 +1,9 @@
+[deps]
+GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
+CFDAirfoils = "9cd69b2a-4ca3-4717-9bad-8c043a9c66b9"
+
+[sources]
+CFDAirfoils = {path = ".."}
+
+[compat]
+GLMakie = "0.13"
