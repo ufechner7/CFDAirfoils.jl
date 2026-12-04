@@ -95,6 +95,15 @@ The CSV files are rewritten after every angle, and each VTK file is written as s
 its angle is finished, so partial results can be inspected while the chain is running. On a laptop, disable
 automatic suspend during long runs.
 
+## Validation
+
+The CFD setup is validated on the NACA0012 against the wind-tunnel data of Ladson
+(NASA TM-4074, Re = 6e6; CFD at Re = 5e6). The figure compares Cl, Cd and Cm of CFD and experiment over the
+angle of attack. Details, the flow fields and the assessment are in
+[docs/validation.md](docs/validation.md).
+
+![NACA0012 polars, CFD and experiment](docs/images/naca0012_polars.png)
+
 ## Tests
 
 Start Julia with `bin/run_julia`, then run at the Julia prompt:
