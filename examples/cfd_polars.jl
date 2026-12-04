@@ -14,6 +14,7 @@
 # Output (output/, which is not tracked by git):
 #   <name>_polar.csv       alpha,cl,cd,cm (converged runs only)
 #   <name>_polar_log.csv   alpha,cl,cd,cm,cd_pressure,residual_p,iterations,converged,seconds,cells
+#   <name>_vtk/<name>_a<α>.vtk  flow field (U, p, k, ω, ν_t) of each angle at the last iteration
 # The CSV files are rewritten after every angle, so a partial result is available while
 # the chain is running. The polar file has the format that VortexStepMethod.jl reads.
 #
@@ -92,10 +93,21 @@ function compute_polar(name)
     cells = stats.quads + stats.triangles
     @info "$name: mesh with $cells cells"
 
+    vtk_dir = mkpath(joinpath(OUTPUT, "$(name)_vtk"))
     rows = NamedTuple[]
     function run_angle(alpha, init)
-        t = @elapsed res = solve_airfoil(unv; set = FLOW, alpha = alpha, init = init)
+        run_dir = mktempdir()
+        t = @elapsed res = solve_airfoil(unv; set = FLOW, alpha = alpha, init = init, output_dir = run_dir)
         iters, resid = last_residual(res.residuals)
+        # XCALibre writes iteration_<n>.vtk at the last iteration; keep it under a fixed name
+        vtks = filter(f -> endswith(f, ".vtk"), readdir(run_dir))
+        if isempty(vtks)
+            @warn "$name α = $(alpha)°: no VTK file written"
+        else
+            last_vtk = argmax(f -> parse(Int, match(r"(\d+)\.vtk$", f)[1]), vtks)
+            mv(joinpath(run_dir, last_vtk), joinpath(vtk_dir, "$(name)_a$(round(alpha; digits = 1)).vtk"); force = true)
+        end
+        rm(run_dir; recursive = true, force = true)
         row = (alpha = alpha, cl = res.cl, cd = res.cd, cm = res.cm, cd_pressure = res.cd_pressure,
                residual = resid, iterations = iters, converged = resid < RESIDUAL_LIMIT, seconds = t, cells = cells)
         push!(rows, row)
