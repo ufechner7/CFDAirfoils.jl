@@ -82,11 +82,17 @@ CFD.
 
 The CFD polar takes about 10 minutes per angle of attack with 16 threads; each profile is
 computed from α = −5° to 20° in steps of 2.5°. The results are written to `output/`, which
-git ignores: `<name>_polar.csv` with the columns `alpha,cl,cd,cm` (the format that
-[VortexStepMethod.jl](https://github.com/OpenSourceAWE/VortexStepMethod.jl) reads) and a
-log with the residuals and run times, plus the flow field of each angle as VTK in
-`output/<name>_vtk/`. The CSV files are rewritten after every angle, so
-partial results can be inspected while the chain is running. On a laptop, disable
+git ignores:
+
+- `output/<name>_polar.csv`: the columns `alpha,cl,cd,cm` (the format that
+  [VortexStepMethod.jl](https://github.com/OpenSourceAWE/VortexStepMethod.jl) reads)
+- `output/<name>_polar_log.csv`: the residuals, iterations and run times
+- `output/<name>_vtk/<name>_a<α>.vtk`: the flow field (U, p, k, ω, ν_t) of each angle at
+  the last iteration, e.g. `output/NACA0012_vtk/NACA0012_a10.0.vtk`, as ASCII VTK files
+  that ParaView can open and `plot_flow.jl` can show
+
+The CSV files are rewritten after every angle, and each VTK file is written as soon as
+its angle is finished, so partial results can be inspected while the chain is running. On a laptop, disable
 automatic suspend during long runs.
 
 ## Tests
