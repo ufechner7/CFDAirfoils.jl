@@ -74,15 +74,18 @@ Each example can also be run directly from the terminal:
 
 `plot_profiles.jl` and `cfd_polars.jl` also accept the name of any profile in `data/`
 (e.g. `NACA0012` for `data/NACA0012.dat`); `plot_profiles.jl` also accepts the path of
-any Selig `.dat` file. `plot_flow.jl` shows a converged CFD solution of the NACA0012
-validation at α = 10, 12.5, 15 (default), 17.5 or 20°. It reads the VTK files in
-`output/naca0012_chain/`, which exist only on the machine that ran the validation.
+any Selig `.dat` file. `plot_flow.jl <α> [name]` shows a converged CFD solution (default:
+NACA0012 at α = 15°). It reads the VTK files of the validation chain in
+`output/naca0012_chain/` (α = 10 … 20°) and, for other angles or profiles, those written
+by `cfd_polars.jl` in `output/<name>_vtk/`; both exist only on the machine that ran the
+CFD.
 
 The CFD polar takes about 10 minutes per angle of attack with 16 threads; each profile is
 computed from α = −5° to 20° in steps of 2.5°. The results are written to `output/`, which
 git ignores: `<name>_polar.csv` with the columns `alpha,cl,cd,cm` (the format that
 [VortexStepMethod.jl](https://github.com/OpenSourceAWE/VortexStepMethod.jl) reads) and a
-log with the residuals and run times. The CSV files are rewritten after every angle, so
+log with the residuals and run times, plus the flow field of each angle as VTK in
+`output/<name>_vtk/`. The CSV files are rewritten after every angle, so
 partial results can be inspected while the chain is running. On a laptop, disable
 automatic suspend during long runs.
 

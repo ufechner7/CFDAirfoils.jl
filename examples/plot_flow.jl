@@ -1,18 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Uwe Fechner
 # SPDX-License-Identifier: MIT
 
-# Show the flow around the NACA0012 from a converged CFD solution: the velocity magnitude
-# with streamlines, and the pressure coefficient Cp. The solutions are the VTK files of
-# the α chain used to validate the CFD setup (docs/validation.md), in
-# output/naca0012_chain/naca0012_a<α>.vtk (written by the cfd/ code, not tracked by git).
+# Show the flow around an airfoil from a converged CFD solution: the velocity magnitude
+# with streamlines, and the pressure coefficient Cp. The solution is read from the VTK
+# files in output/ (written by the cfd/ code, not tracked by git), in this order:
+#   output/naca0012_chain/naca0012_a<α>.vtk   α chain of the CFD validation (NACA0012 only,
+#                                             docs/validation.md)
+#   output/<name>_vtk/<name>_a<α>.vtk         polar of examples/cfd_polars.jl
 #
 # The mesh has the foil at α = 0 and the inflow rotated by α; for the plot the
 # coordinates are rotated back, so that the flow comes from the left and the foil is
 # inclined by α.
 #
 # Usage:
-#   bin/run_julia examples/plot_flow.jl          # α = 15°
-#   bin/run_julia examples/plot_flow.jl 20       # any α of the chain: 10, 12.5, 15, 17.5, 20
+#   bin/run_julia examples/plot_flow.jl              # NACA0012, α = 15°
+#   bin/run_julia examples/plot_flow.jl 20           # any computed α
+#   bin/run_julia examples/plot_flow.jl 5 NACA0012   # any profile data/<name>.dat with a polar
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -24,7 +27,8 @@ using GLMakie
 using GLMakie.GeometryBasics: GLTriangleFace
 using LinearAlgebra: norm
 
-const OUTPUT_DIR = joinpath(pkgdir(CFDAirfoils), "output", "naca0012_chain")
+const OUTPUT = joinpath(pkgdir(CFDAirfoils), "output")
+const DATA = joinpath(pkgdir(CFDAirfoils), "data")
 const U_INF = 15.0 * 4.89      # inflow of the 1 m chord mesh: v_app * chord (Re = 5.0e6)
 const WINDOW = (-0.4, 1.6, -0.6, 0.5)   # x_min, x_max, y_min, y_max of the plot, in chords
 
@@ -111,15 +115,32 @@ function point_in_polygon((x, y), poly)
     return inside
 end
 
-function plot_flow(α)
-    file = joinpath(OUTPUT_DIR, "naca0012_a$(round(α; digits = 1)).vtk")
-    isfile(file) || error("$file not found; the solutions of the CFD validation are " *
-                          "only on the machine that ran it")
+"""
+    vtk_file(name, α) -> path
+
+VTK file of the solution of profile `name` at α: from the validation chain (NACA0012
+only) if it exists, otherwise from the polar written by examples/cfd_polars.jl.
+"""
+function vtk_file(name, α)
+    a = round(α; digits = 1)
+    candidates = [joinpath(OUTPUT, "$(name)_vtk", "$(name)_a$(a).vtk")]
+    lowercase(name) == "naca0012" &&
+        pushfirst!(candidates, joinpath(OUTPUT, "naca0012_chain", "naca0012_a$(a).vtk"))
+    i = findfirst(isfile, candidates)
+    isnothing(i) && error("no solution of $name at α = $(a)°; looked for\n  " *
+                          join(candidates, "\n  ") * "\nRun examples/cfd_polars.jl first.")
+    return candidates[i]
+end
+
+function plot_flow(α, name = "NACA0012")
+    file = vtk_file(name, α)
+    @info "Reading $file"
     points, cells, U, p = read_vtk(file)
     points = [rotate(pt, α) for pt in points]
     U = [rotate(u, α) for u in U]
     centres = [Tuple(sum(collect.(points[c .+ 1])) / length(c)) for c in cells]
-    foil = [rotate(pt, α) for pt in naca4("0012")]
+    dat = joinpath(DATA, "$(name).dat")
+    foil = [rotate(pt, α) for pt in (isfile(dat) ? read_dat(dat) : naca4("0012"))]
     speed = [norm(u) / U_INF for u in U]
     cp = p ./ (0.5 * U_INF^2)
 
@@ -131,7 +152,7 @@ function plot_flow(α)
         width = 1000
         height = round(Int, width * (WINDOW[4] - WINDOW[3]) / (WINDOW[2] - WINDOW[1]))
         ax = Axis(fig[row, 1]; width, height, limits = WINDOW,
-                  title = "NACA0012, α = $(α)°, Re = 5.0e6: $label",
+                  title = "$name, α = $(α)°, Re = 5.0e6: $label",
                   xlabel = "x/c", ylabel = "y/c")
         vertices, faces, colors = cell_mesh(points, cells, values)
         plt = mesh!(ax, vertices, faces; color = colors, colormap = cmap,
@@ -155,5 +176,6 @@ function plot_flow(α)
 end
 
 α = isempty(ARGS) ? 15.0 : parse(Float64, ARGS[1])
-fig = plot_flow(α)
+name = length(ARGS) < 2 ? "NACA0012" : ARGS[2]
+fig = plot_flow(α, name)
 display(fig)
